@@ -1,0 +1,14 @@
+[
+  {"prompt": "How many customers bought shirts?", "ambiguous": false,
+   "gold_sql": "SELECT COUNT(DISTINCT o.customer_id) FROM orders o JOIN products p ON p.product_id=o.product_id WHERE p.category ILIKE 'shirts'"},
+  {"prompt": "What is the total revenue from completed payments?", "ambiguous": false,
+   "gold_sql": "SELECT SUM(amount) FROM payments WHERE payment_status='completed'"},
+  {"prompt": "How many customers are in Mumbai?", "ambiguous": false,
+   "gold_sql": "SELECT COUNT(*) FROM customers WHERE city='Mumbai'"},
+  {"prompt": "Show me the best customer from last month.", "ambiguous": true, "reply": "Based on revenue.",
+   "gold_sql": "SELECT c.full_name, SUM(p.amount) FROM payments p JOIN orders o ON o.order_id=p.order_id JOIN customers c ON c.customer_id=o.customer_id WHERE p.payment_status='completed' AND p.paid_at >= date_trunc('month', CURRENT_DATE) - INTERVAL '1 month' AND p.paid_at < date_trunc('month', CURRENT_DATE) GROUP BY c.full_name ORDER BY 2 DESC LIMIT 1"},
+  {"prompt": "Show me sales last month.", "ambiguous": true, "reply": "Total revenue.",
+   "gold_sql": "SELECT SUM(amount) FROM payments WHERE payment_status='completed' AND paid_at >= date_trunc('month', CURRENT_DATE) - INTERVAL '1 month' AND paid_at < date_trunc('month', CURRENT_DATE)"},
+  {"prompt": "Which products are performing poorly?", "ambiguous": true, "reply": "Bottom 5 by lowest revenue over the last 30 days.",
+   "gold_sql": "SELECT pr.product_name, SUM(p.amount) FROM payments p JOIN orders o ON o.order_id=p.order_id JOIN products pr ON pr.product_id=o.product_id WHERE p.payment_status='completed' AND p.paid_at >= CURRENT_DATE - INTERVAL '30 days' GROUP BY pr.product_name ORDER BY 2 ASC LIMIT 5"}
+]
