@@ -10,7 +10,11 @@ FORBIDDEN = {
     "notify", "set", "reset", "refresh", "into",
 }
 FORBIDDEN_FUNCS = ("pg_sleep", "pg_read_file", "pg_ls_dir", "lo_import", "lo_export", "dblink",
-                   "pg_terminate_backend", "pg_cancel_backend", "set_config", "pg_read_binary_file")
+                   "pg_terminate_backend", "pg_cancel_backend", "set_config", "pg_read_binary_file",
+                   # SELECT can still mutate sequences or acquire session-level locks.
+                   "nextval", "setval", "pg_advisory_lock", "pg_try_advisory_lock",
+                   "pg_advisory_xact_lock", "pg_try_advisory_xact_lock", "pg_advisory_unlock",
+                   "pg_advisory_unlock_all")
 
 
 class UnsafeSQLError(ValueError):
@@ -42,9 +46,16 @@ def validate_select_only(sql: str) -> str:
     bad = words & FORBIDDEN
     if bad:
         raise UnsafeSQLError(f"Forbidden keyword(s): {', '.join(sorted(bad))}")
+    if re.search(r"\bfor\s+(?:no\s+key\s+)?(?:update|share|key\s+share)\b", masked, re.I):
+        raise UnsafeSQLError("Row-locking SELECT queries are not allowed.")
     lowered = masked.lower()
+    # Preserve quoted identifiers for this narrow check: PostgreSQL permits calling
+    # built-ins as `"nextval"(...)`, while `_mask_literals` intentionally removes
+    # quoted identifiers from keyword scanning to avoid false positives.
+    function_sql = re.sub(r"'(?:[^']|'')*'", "''", _strip_comments(cleaned)).lower()
     for fn in FORBIDDEN_FUNCS:
-        if fn in lowered:
+        quoted_or_unquoted_call = re.search(rf'(?<![a-z0-9_$])"?{re.escape(fn)}"?\s*\(', function_sql)
+        if fn in lowered or quoted_or_unquoted_call:
             raise UnsafeSQLError(f"Forbidden function: {fn}")
     return cleaned
 

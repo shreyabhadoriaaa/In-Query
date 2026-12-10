@@ -4,6 +4,7 @@ from typing import Protocol
 from sqlalchemy import create_engine, text
 
 from app.config import settings
+from app.database_config import validate_postgresql_url
 
 
 class Executor(Protocol):
@@ -13,8 +14,10 @@ class Executor(Protocol):
 
 class PostgresExecutor:
     def __init__(self, url: str | None = None):
+        target = url or settings.readonly_database_url
+        validate_postgresql_url(target)
         self.engine = create_engine(
-            url or settings.readonly_database_url,
+            target,
             pool_pre_ping=True,
             connect_args={"options": f"-c statement_timeout={settings.statement_timeout_ms} "
                                      f"-c default_transaction_read_only=on"},
