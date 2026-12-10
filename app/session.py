@@ -2,6 +2,8 @@
 import threading
 import time
 from dataclasses import dataclass, field
+from typing import Any, Protocol
+from uuid import UUID
 
 
 @dataclass
@@ -21,6 +23,15 @@ class Session:
         return "\n".join(f"{t['role'].upper()}: {t['content']}" for t in self.turns[-last_n:])
 
 
+class SessionBackend(Protocol):
+    def get(self, session_id: str) -> Session: ...
+    def clear(self, session_id: str) -> None: ...
+    def save_chat(
+        self, session: Session, user_message: str, response: Any,
+        context_question: str | None = None, request_id: UUID | None = None,
+    ) -> None: ...
+
+
 class SessionStore:
     def __init__(self, ttl_seconds: int = 3600):
         self._data: dict[str, Session] = {}
@@ -35,6 +46,10 @@ class SessionStore:
     def clear(self, session_id: str):
         with self._lock:
             self._data.pop(session_id, None)
+
+    def save_chat(self, session: Session, user_message: str, response, context_question: str | None = None, request_id: UUID | None = None):
+        """In-memory session already contains its context; persistent stores override this hook."""
+        return None
 
     def _evict(self):
         now = time.time()

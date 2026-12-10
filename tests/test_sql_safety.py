@@ -7,6 +7,10 @@ from app.sql_safety import UnsafeSQLError, enforce_limit, prepare, validate_sele
     "DROP TABLE customers", "DELETE FROM orders", "UPDATE products SET unit_price=0",
     "INSERT INTO customers(full_name) VALUES ('x')", "SELECT 1; DROP TABLE orders",
     "SELECT pg_sleep(10)", "WITH x AS (DELETE FROM orders RETURNING *) SELECT * FROM x",
+    "SELECT * FROM orders FOR UPDATE", "SELECT * FROM orders FOR SHARE",
+    "SELECT nextval('orders_id_seq')", "SELECT setval('orders_id_seq', 1)",
+    'SELECT "nextval"(\'orders_id_seq\')',
+    "SELECT pg_advisory_lock(1)", "SELECT pg_try_advisory_xact_lock(1)",
     "SELECT * INTO newtable FROM customers", "", "EXPLAIN SELECT 1",
 ])
 def test_rejects_unsafe(sql):

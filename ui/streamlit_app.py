@@ -1,28 +1,39 @@
 """Chat UI with quick-reply clarification buttons, result tables and SQL audit view.
 Run:  streamlit run ui/streamlit_app.py"""
 import os
-import uuid
 
 import pandas as pd
 import requests
 import streamlit as st
 
-API = os.getenv("API_URL", "http://localhost:8001")
+API = os.getenv("API_URL", "http://localhost:8000")
 st.set_page_config(page_title="Ask your data", page_icon="💬")
 st.title("💬 Ask your data")
 st.caption("Natural-language questions over customers, products, orders and payments.")
 
+def create_server_conversation() -> str:
+    response = requests.post(f"{API}/conversations", json={}, timeout=10)
+    response.raise_for_status()
+    return response.json()["id"]
+
+
 if "sid" not in st.session_state:
-    st.session_state.sid = str(uuid.uuid4())
+    try:
+        st.session_state.sid = create_server_conversation()
+    except Exception as e:
+        st.error(f"Could not create a persistent conversation: {e}")
+        st.stop()
     st.session_state.msgs = []
     st.session_state.queued = None
 
 with st.sidebar:
     if st.button("New conversation"):
-        requests.delete(f"{API}/session/{st.session_state.sid}", timeout=10)
-        st.session_state.sid = str(uuid.uuid4())
-        st.session_state.msgs = []
-        st.rerun()
+        try:
+            st.session_state.sid = create_server_conversation()
+            st.session_state.msgs = []
+            st.rerun()
+        except Exception as e:
+            st.error(f"Could not create a persistent conversation: {e}")
     st.markdown("**Try:**\n- How many customers bought shirts?\n- Show me the best customer from last month.\n"
                 "- Which products are performing poorly?")
 
